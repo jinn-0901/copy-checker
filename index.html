@@ -19,7 +19,7 @@ function similarity(a,b){
 function directCompare(text,source){
  const clean=normalize(text).replace(/ /g,''),src=normalize(source).replace(/ /g,'');
  if(!clean||!src)return {rate:0,matched:0,total:clean.length};
- const grams=shingles(clean,3),srcSet=new Set(shingles(src,3));
+ const grams=shingles(clean,5),srcSet=new Set(shingles(src,5));
  const distinct=new Set(grams);let hit=0;for(const g of distinct)if(srcSet.has(g))hit++;
  const rate=Math.round(hit/Math.max(1,distinct.size)*100);
  return {rate,matched:hit,total:distinct.size};
@@ -56,14 +56,14 @@ window.runCheck=async function(event){
  }
  all=[...new Map(all.map(x=>[x.url,x])).values()];
  const direct=refTxt.value.trim()?directCompare(raw,refTxt.value):null;
- const sentenceScores=sentences.map(s=>{const matches=all.filter(x=>x.match===s);return matches.length?Math.max(...matches.map(x=>x.score)):0});
- const overall=direct?direct.rate:(sentenceScores.length?Math.round(sentenceScores.reduce((sum,v)=>sum+v,0)/sentenceScores.length):0);
- $('score').textContent=overall;$('unit').textContent='%';$('fill').style.width=overall+'%';
- $('scorelabel').textContent=direct?'직접 원문 비교 추정 유사도':'검색 자료 기반 추정 유사도';
- $('scorenote').textContent=direct?'입력한 원문과 검사 글의 3글자 연속 표현 겹침 비율입니다. 그대로 복사한 내용이 포함되면 높은 점수가 나옵니다.':'검색된 공개 초록·제목과 비교한 참고값입니다. 원문을 입력하면 더 직접적인 비교가 가능합니다.';
- $('webNote').textContent='검색 완료 · '+all.length+'개 결과'+(direct?' · 원문 직접 비교 '+direct.rate+'%':'');
+ const sentenceScores=sentences.map(s=>{if(normalize(s).replace(/ /g,'').length<20)return null;const matches=all.filter(x=>x.match===s);return matches.length?Math.max(...matches.map(x=>x.score)):null});
+ const overall=direct?direct.rate:null;
+ $('score').textContent=overall===null?'—':overall;$('unit').textContent=overall===null?'':'%';$('fill').style.width=(overall||0)+'%';
+ $('scorelabel').textContent=direct?'입력 원문 직접 비교율':'표절률 산출 불가 · 원문 필요';
+ $('scorenote').textContent=direct?'입력 원문과 검사 글의 5글자 연속 표현 겹침 비율입니다. 짧고 흔한 문장은 문장별 판정에서 제외됩니다.':'검색 결과는 출처 후보만 보여줍니다. 논문 전체 원문을 확보해 비교 원문 칸에 넣어야 표절률을 계산할 수 있습니다. 검색된 초록 점수는 표절률이 아닙니다.';
+ $('webNote').textContent='검색 완료 · '+all.length+'개 결과'+(direct?' · 입력 원문 직접 비교 '+direct.rate+'%':' · 원문 직접 비교를 하지 않아 표절률은 표시하지 않습니다');
  $('webSources').innerHTML=all.length?all.map(x=>'<article class="source"><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+'</a><p>'+esc(x.year||'학술 자료')+'</p><div class="meta"><span class="tag">'+esc(x.source)+'</span><span class="tag sim">'+esc(x.scoreBasis)+' 표현 유사도 '+x.score+'%</span></div>'+(x.abstract?'<p><b>초록:</b> '+esc(x.abstract.slice(0,650))+(x.abstract.length>650?'…':'')+'</p>':'<p>공개 초록이 없어 제목만 비교했습니다. 이 점수는 신뢰도가 낮습니다.</p>')+'<div class="match">입력 문장: '+esc(x.match)+'</div></article>').join(''):'검색 결과가 없습니다. 검색 API 연결이 차단되었거나 관련 자료가 없을 수 있습니다.';
- $('sentenceResults').innerHTML=sentences.map((s,i)=>'<div class="sentence">'+esc(s)+'<div class="meta"><span class="tag sim">'+(direct?'원문 비교 유사도 '+similarity(s,refTxt.value):'검색 자료 유사도 '+sentenceScores[i])+'%</span><span class="tag">관련 자료 '+all.filter(x=>x.match===s).length+'개</span></div></div>').join('');
+ $('sentenceResults').innerHTML=sentences.map((s,i)=>'<div class="sentence">'+esc(s)+'<div class="meta"><span class="tag sim">'+(normalize(s).replace(/ /g,'').length<20?'짧거나 흔한 문장 · 점수 제외':(direct?'원문 비교 유사도 '+similarity(s,refTxt.value)+'%':'원문 대조 필요'))+'</span><span class="tag">관련 자료 '+all.filter(x=>x.match===s).length+'개</span></div></div>').join('');
  }catch(e){$('webNote').textContent='검색 연결 실패: '+e.message;$('score').textContent='실패';}
  finally{btn.disabled=false;btn.innerHTML='유사도 검사하기 <span>→</span>'}
  $('results').scrollIntoView({behavior:'smooth'});
