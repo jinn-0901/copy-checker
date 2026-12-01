@@ -46,7 +46,9 @@ window.runCheck=async function(event){
   $('webNote').textContent='검색 완료 '+Math.min(i+2,sentences.length)+' / '+sentences.length;
  }
  all=[...new Map(all.map(x=>[x.url,x])).values()];
- $('score').textContent=all.length;$('scorelabel').textContent='검색 결과 수';$('scorenote').textContent='검색된 자료를 열어 원문과 비교하세요.';$('webNote').textContent='검색 완료 · '+all.length+'개 결과';
+ const sentenceScores=sentences.map(s=>{const matches=all.filter(x=>x.match===s);return matches.length?Math.max(...matches.map(x=>x.score)):0});
+ const overall=sentenceScores.length?Math.round(sentenceScores.reduce((sum,v)=>sum+v,0)/sentenceScores.length):0;
+ $('score').textContent=overall;$('unit').textContent='%';$('fill').style.width=overall+'%';$('scorelabel').textContent='추정 표절률 · 검색 자료 기준';$('scorenote').textContent='각 문장의 검색 자료 표현 유사도 최고값을 평균한 참고 수치입니다. 전체 원문 비교가 아니므로 공식 표절 판정은 아닙니다.';$('webNote').textContent='검색 완료 · '+all.length+'개 결과';
  $('webSources').innerHTML=all.length?all.map(x=>'<article class="source"><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+'</a><p>'+esc(x.year||'학술 자료')+'</p><div class="meta"><span class="tag">'+esc(x.source)+'</span><span class="tag sim">'+esc(x.scoreBasis)+' 표현 유사도 '+x.score+'%</span></div>'+(x.abstract?'<p><b>초록:</b> '+esc(x.abstract.slice(0,650))+(x.abstract.length>650?'…':'')+'</p>':'<p>공개 초록이 없어 제목만 비교했습니다. 이 점수는 신뢰도가 낮습니다.</p>')+'<div class="match">입력 문장: '+esc(x.match)+'</div></article>').join(''):'검색 결과가 없습니다. 검색 API 연결이 차단되었거나 관련 자료가 없을 수 있습니다.';
  $('sentenceResults').innerHTML=sentences.map((s,i)=>'<div class="sentence">'+esc(s)+'<div class="meta"><span class="tag sim">문장별 추정 유사도 '+sentenceScores[i]+'%</span><span class="tag">관련 자료 '+all.filter(x=>x.match===s).length+'개</span></div></div>').join('');
  }catch(e){$('webNote').textContent='검색 연결 실패: '+e.message;$('score').textContent='실패';}
