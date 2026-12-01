@@ -5,16 +5,13 @@
 <script>
 const $=id=>document.getElementById(id),txt=$('text'),btn=$('analyze');
 function split(t){
- let s=String(t).replace(/\r/g,'');
- // Normalize copy/paste line wrapping; blank lines are paragraph breaks.
- s=s.replace(/\n(?!\n)/g,' ').replace(/\n{2,}/g,'\uE001');
- // Protect decimal/statistical dots BEFORE sentence splitting, and restore only afterward.
- s=s.replace(/(\d)\s*\.\s*(\d)/g,'$1\uE000$2')
-  .replace(/([=＋+−-])\s*\.\s*(\d)/g,'$1\uE000$2')
-  .replace(/(^|\s)(\d+|[가-하])\.(?=\s)/g,'$1$2\uE000');
+ let s=String(t||'').replace(/\\r/g,'').replace(/\\n(?!\\n)/g,' ').replace(/\\n{2,}/g,' ');
+ s=s.replace(/(\\d)\\s*\\.\\s*(\\d)/g,'$1\\uE000$2')
+  .replace(/([=＋+−-])\\s*\\.\\s*(\\d)/g,'$1\\uE000$2')
+  .replace(/(^|\\s)(\\d+|[가-하])\\.(?=\\s)/g,'$1$2\\uE000');
  if(!s.trim())return [];
- const pieces=s.split(/(?<=[!?。！？…])\s+|(?<!\uE000)\.(?=\s+[^\d])\s+|\uE001+/);
- return pieces.map(x=>x.replace(/\uE000/g,'.').trim()).filter(Boolean);
+ s=s.replace(/\\uE000/g,'.');
+ return s.split(/(?<=[!?。！？…])\\s+|\\.\\s+(?=[^\\d])|\\n+/).map(x=>x.trim()).filter(Boolean);
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function count(){ $('count').textContent=txt.value.length.toLocaleString()+'자 · '+split(txt.value).length+'문장'}
@@ -32,7 +29,7 @@ function reconstructAbstract(index){
  return words.filter(Boolean).join(' ');
 }
 async function fetchJson(url){
- const res=await fetch(url,{signal:AbortSignal.timeout(12000)});
+ const res=await fetch(url);
  if(!res.ok)throw new Error('HTTP '+res.status);
  return res.json();
 }
@@ -71,7 +68,7 @@ async function searchSentence(sentence){
 }
 function norm(s){return String(s).toLowerCase().replace(/[^가-힣a-z0-9]/g,'')}
 function sim(a,b){const grams=s=>{s=norm(s);if(s.length<2)return[s];let g=[];for(let i=0;i<s.length-1;i++)g.push(s.slice(i,i+2));return new Set(g)},A=grams(a),B=grams(b);let n=0;A.forEach(x=>{if(B.has(x))n++});return Math.round(n*100/(A.size+B.size-n||1))}
-btn.onclick=async()=>{
+btn.addEventListener('click',async()=>{
  const raw=txt.value.trim();if(!raw){alert('검사할 글을 입력해주세요.');txt.focus();return}
  btn.disabled=true;btn.textContent='전체 문장 검사 중…';
  $('results').classList.remove('hidden');$('webResults').classList.remove('hidden');
@@ -97,7 +94,7 @@ btn.onclick=async()=>{
  }catch(err){$('webNote').textContent='검색 실패: '+err.message+' · 잠시 후 다시 시도해주세요.';$('score').textContent='—';$('unit').textContent='';$('webSources').innerHTML=''}
  finally{btn.disabled=false;btn.innerHTML='유사도 검사하기 <span>→</span>'}
  $('results').scrollIntoView({behavior:'smooth'});
-};
+});
 $('save').onclick=()=>{let out='CopyCheck 검사 입력 내용\n\n'+txt.value;let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out],{type:'text/plain;charset=utf-8'}));a.download='copycheck.txt';a.click()};
 count();
 </script></body></html>
