@@ -16,6 +16,7 @@ function similarity(a,b){
  const setB=new Set(B);const matched=new Set(A.filter(g=>setB.has(g)));
  return Math.round(matched.size/Math.max(1,new Set(A).size)*100);
 }
+async function get(url){const r=await fetch(url);if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 function abstractFromOpenAlex(inv){
  if(!inv||typeof inv!=='object')return '';
  const words=[];for(const [word,positions] of Object.entries(inv))for(const p of positions)words[p]=word;
