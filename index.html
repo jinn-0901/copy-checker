@@ -5,11 +5,11 @@
 <script>
 const $=id=>document.getElementById(id),txt=$('text'),btn=$('analyze');
 function split(t){
- const protect=s=>s.replace(/(\d)\.(\d)/g,'$1\uE000$2').replace(/(^|\\n\\s*)(\\d+|[가-하])\\.(?=\\s)/g,'$1$2\uE000');
+ const protect=s=>s.replace(/(\d)\.(\d)/g,'$1\uE000$2').replace(/(^|\n\s*)(\d+|[가-하])\.(?=\s)/g,'$1$2\uE000');
  const restored=s=>s.replace(/\uE000/g,'.');
- const text=protect(String(t).replace(/\\r/g,'')).trim();
+ const text=protect(String(t).replace(/\r/g,'')).trim();
  if(!text)return [];
- return text.split(/(?<=[.!?。！？…])\\s+|\\n+/).map(restored).map(x=>x.trim()).filter(Boolean);
+ return text.split(/(?<=[.!?。！？…])\s+|\n+/).map(restored).map(x=>x.trim()).filter(Boolean);
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function count(){ $('count').textContent=txt.value.length.toLocaleString()+'자 · '+split(txt.value).length+'문장'}
