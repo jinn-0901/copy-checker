@@ -36,9 +36,12 @@ btn.onclick=async()=>{
  $('sentenceResults').innerHTML=sents.map(s=>'<div class="sentence">'+esc(s)+'<div class="meta"><span class="tag">검색 대기</span></div></div>').join('');
  $('score').textContent='검색 중';$('unit').textContent='';$('fill').style.width='0%';
  try{
-  const outcomes=await Promise.allSettled(sents.map(searchSentence));
   const all=[];let completed=0,failed=0;
-  outcomes.forEach((out,i)=>{completed++;if(out.status==='fulfilled')all.push(...out.value);else failed++});
+  for(let i=0;i<sents.length;i+=4){
+   const batch=await Promise.allSettled(sents.slice(i,i+4).map(searchSentence));
+   batch.forEach(out=>{completed++;if(out.status==='fulfilled')all.push(...out.value);else failed++});
+   $('webNote').textContent='문장 검색 진행 중… '+completed+'/'+sents.length;
+  }
   const unique=[...new Map(all.map(x=>[x.url,x])).values()];
   const results=unique.map(item=>({...item,similarity:sim(item.matchedSentence,item.title+' '+item.snippet)})).sort((a,b)=>b.similarity-a.similarity);
   $('webNote').textContent='전체 '+sents.length+'문장 검색 · 성공 '+(sents.length-failed)+'문장 · 검색 결과 '+results.length+'개'+(failed?' · '+failed+'문장 검색 실패':'');
