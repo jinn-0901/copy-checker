@@ -6,14 +6,15 @@
 const $=id=>document.getElementById(id),txt=$('text'),btn=$('analyze');
 function split(t){
  let s=String(t).replace(/\r/g,'');
- // Keep decimal numbers and statistical notation (e.g. 3.0, β=.478) intact.
- s=s.replace(/(\d)\.\s*(\d)/g,'$1\uE000$2').replace(/([=＋+−-])\.\s*(\d)/g,'$1\uE000$2');
- // Normalize single line breaks caused by copying/formatting; blank lines remain paragraph boundaries.
+ // Normalize copy/paste line wrapping; blank lines are paragraph breaks.
  s=s.replace(/\n(?!\n)/g,' ').replace(/\n{2,}/g,'\uE001');
- s=s.replace(/(^|\s)(\d+|[가-하])\.(?=\s)/g,'$1$2\uE000');
+ // Protect decimal/statistical dots BEFORE sentence splitting, and restore only afterward.
+ s=s.replace(/(\d)\s*\.\s*(\d)/g,'$1\uE000$2')
+  .replace(/([=＋+−-])\s*\.\s*(\d)/g,'$1\uE000$2')
+  .replace(/(^|\s)(\d+|[가-하])\.(?=\s)/g,'$1$2\uE000');
  if(!s.trim())return [];
- const pieces=s.split(/(?<=[.!?。！？…])\s+|\uE001+/);
- return pieces.map(x=>x.replace(/[\uE000]/g,'.').trim()).filter(Boolean);
+ const pieces=s.split(/(?<=[!?。！？…])\s+|(?<!\uE000)\.(?=\s+[^\d])\s+|\uE001+/);
+ return pieces.map(x=>x.replace(/\uE000/g,'.').trim()).filter(Boolean);
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function count(){ $('count').textContent=txt.value.length.toLocaleString()+'자 · '+split(txt.value).length+'문장'}
