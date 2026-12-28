@@ -107,7 +107,7 @@ async function academicSearch(sentence){
  const q=encodeURIComponent(sentence);
  const [a,b]=await Promise.allSettled([
   apiJson('https://api.openalex.org/works?search='+q+'&per-page=5').then(d=>(d.results||[]).map(w=>({title:w.title||w.display_name||'제목 없음',abstract:openAlexAbstract(w.abstract_inverted_index),url:w.doi||w.primary_location?.landing_page_url||w.id,year:w.publication_year,source:'OpenAlex'}))),
-  apiJson('https://api.crossref.org/works?query='+q+'&rows=5').then(d=>(d.message?.items||[]).map(w=>({title:w.title?.[0]||'제목 없음',abstract:String(w.abstract||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim(),url:w.DOI?'https://doi.org/'+w.DOI:w.URL,year:w.published?.['date-parts']?.[0]?.[0],source:'Crossref'})))
+  apiJson('https://api.crossref.org/works?query='+q+'&rows=5').then(d=>(d.message?.items||[]).map(w=>({title:w.title?.[0]||'제목 없음',abstract:String(w.abstract||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(),url:w.DOI?'https://doi.org/'+w.DOI:w.URL,year:w.published?.['date-parts']?.[0]?.[0],source:'Crossref'})))
  ]);
  const all=[...(a.status==='fulfilled'?a.value:[]),...(b.status==='fulfilled'?b.value:[])],seen=new Set();
  return all.filter(x=>x.url&&/^https?:/i.test(x.url)&&!seen.has(x.url)&&(seen.add(x.url),true)).map(x=>({...x,score:gramScore(sentence,(x.title||'')+' '+(x.abstract||''))})).filter(x=>x.score>=12).sort((x,y)=>y.score-x.score).slice(0,4)
