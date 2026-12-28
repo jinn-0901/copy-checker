@@ -38,6 +38,26 @@
 <div class="result-box"><h3>발견 항목</h3><p>각 항목을 확인하고 원문을 직접 수정하세요. 수정 제안은 참고용입니다.</p><div id="issues"></div></div>
 <div class="result-box"><h3>제출 전 최종 확인</h3><p>검사 프로그램이 확인할 수 없는 제출 조건도 직접 확인하세요.</p><div id="finalchecks"></div></div>
 </section>
+
+<section class="panel" style="margin-top:18px" id="similarityPanel">
+ <div class="panel-head"><div><div class="eyebrow">COPY SIMILARITY</div><h2>웹·학술 자료 유사도 검사</h2><p>공개 검색 결과에서 비슷한 표현이 있는지 찾아봅니다.</p></div><span class="pill low">기존 CopyCheck</span></div>
+ <p class="hint">입력 문장 일부를 OpenAlex·Crossref에 검색합니다. 검색 결과의 제목·초록과 비교하며, 전체 원문 표절 검사나 공식 판정은 아닙니다.</p>
+ <button class="primary" id="academicRun" type="button">웹·학술 자료 검색하기 →</button>
+ <div class="result-box hidden" id="academicResult"><h3>검색 비교 결과</h3><p id="academicNote"></p><div id="academicSources"></div></div>
+</section>
+<section class="panel" style="margin-top:18px" id="referencePanel">
+ <div class="panel-head"><div><div class="eyebrow">REFERENCE COMPARISON</div><h2>참고 문서와 직접 비교</h2><p>기존 문서나 참고 자료를 붙여넣어 표현 겹침을 확인합니다.</p></div></div>
+ <textarea id="referenceText" placeholder="비교할 참고 문서 내용을 여기에 붙여넣으세요." style="min-height:130px"></textarea>
+ <button class="outline" id="referenceRun" style="margin-top:10px">참고 문서와 비교하기</button>
+ <div class="result-box hidden" id="referenceResult"><h3>참고 문서 비교 결과</h3><p id="referenceNote"></p><div id="referenceItems"></div></div>
+</section>
+<section class="panel" style="margin-top:18px" id="aiKiller">
+ <div class="panel-head"><div><div class="eyebrow">LOCAL LANGUAGE MODEL</div><h2>AI 문체 특성 분석</h2><p>브라우저 안에서 모델을 실행해 문체 특징을 살펴봅니다.</p></div><span class="pill low">기기 내 실행</span></div>
+ <p class="hint">첫 실행에는 약 1GB 안팎의 모델 다운로드가 필요할 수 있습니다. WebGPU 지원 여부와 기기 성능에 따라 실행되지 않을 수 있습니다. AI 작성 여부를 판정하는 기능은 아닙니다.</p>
+ <button class="outline" id="aiAnalyze" style="margin-top:12px">AI 문체 분석하기</button><p class="hint" id="aiStatus">WebGPU 지원 브라우저에서 실행할 수 있습니다.</p>
+ <div style="height:5px;background:#edf2ee;border-radius:8px;overflow:hidden;margin-top:10px"><div id="aiProgress" style="height:100%;width:0;background:var(--green)"></div></div>
+ <div class="result-box hidden" id="aiOutput"></div>
+</section>
 </main>
 <section class="guide" id="guide"><h2>검사 결과를 활용하는 방법</h2><div class="guide-grid"><article><b>01 · 확인</b><h3>문제가 있는 부분 찾기</h3><p>발견된 항목에서 원문 위치와 점검 이유를 확인합니다.</p></article><article><b>02 · 수정</b><h3>문맥에 맞게 고치기</h3><p>수정 제안을 그대로 적용하기보다 문서의 의도와 사실관계를 확인합니다.</p></article><article><b>03 · 재검사</b><h3>최종본 다시 점검하기</h3><p>수정한 문서를 다시 검사하고 제출 형식과 파일명을 확인합니다.</p></article></div><div class="notice">개인정보나 민감한 내용을 포함한 문서는 업로드 전에 유의하세요. PDF와 DOCX는 텍스트 추출이 가능한 문서만 읽을 수 있으며, 이미지로만 된 스캔 문서는 OCR 없이는 검사할 수 없습니다. 이 버전은 문서 내부의 규칙 기반 점검 도구이며, 외부 웹 전체 검색이나 AI 기반 사실 검증·완전한 맞춤법 검사를 수행하지 않습니다.</div></section>
 <footer><span>SubmitCheck</span><span>문서 제출 전 점검 도구</span></footer>
@@ -78,6 +98,60 @@ $('run').onclick=()=>{const t=content.value.trim();if(t.length<20){alert('검사
  lastReport='SubmitCheck 검사 결과\n파일: '+(currentFile||'직접 입력')+'\n글자 수: '+t.length+'\n발견 항목: '+found.length+'\n\n'+found.map(x=>'['+x.level+'] '+x.category+' - '+x.title+'\n'+x.detail+'\n검토 제안: '+x.suggestion).join('\n\n');$('results').classList.remove('hidden');$('results').scrollIntoView({behavior:'smooth',block:'start'})};
 $('download').onclick=()=>{const blob=new Blob([lastReport],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='SubmitCheck_검사결과.txt';a.click();URL.revokeObjectURL(a.href)};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(lastReport);$('copy').textContent='복사 완료';setTimeout(()=>$('copy').textContent='결과 복사',1400)}catch{alert('복사할 수 없습니다. 결과 저장을 이용해 주세요.')}};
+
+function normCopy(s){return String(s||'').toLowerCase().normalize('NFKC').replace(/[^가-힣a-z0-9]/g,'')}
+function gramScore(a,b){const x=normCopy(a),y=normCopy(b);if(x.length<4||y.length<4)return 0;const grams=s=>{const z=new Set();for(let i=0;i<=s.length-4;i++)z.add(s.slice(i,i+4));return z};const A=grams(x),B=grams(y);let n=0;A.forEach(g=>{if(B.has(g))n++});return Math.round(n/Math.max(1,A.size)*100)}
+async function apiJson(url){const r=await fetch(url);if(!r.ok)throw Error('검색 서비스 응답 오류 '+r.status);return r.json()}
+function openAlexAbstract(inv){if(!inv)return '';const a=[];for(const [w,ps] of Object.entries(inv))ps.forEach(p=>a[p]=w);return a.join(' ')}
+async function academicSearch(sentence){
+ const q=encodeURIComponent(sentence);
+ const [a,b]=await Promise.allSettled([
+  apiJson('https://api.openalex.org/works?search='+q+'&per-page=5').then(d=>(d.results||[]).map(w=>({title:w.title||w.display_name||'제목 없음',abstract:openAlexAbstract(w.abstract_inverted_index),url:w.doi||w.primary_location?.landing_page_url||w.id,year:w.publication_year,source:'OpenAlex'}))),
+  apiJson('https://api.crossref.org/works?query='+q+'&rows=5').then(d=>(d.message?.items||[]).map(w=>({title:w.title?.[0]||'제목 없음',abstract:String(w.abstract||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim(),url:w.DOI?'https://doi.org/'+w.DOI:w.URL,year:w.published?.['date-parts']?.[0]?.[0],source:'Crossref'})))
+ ]);
+ const all=[...(a.status==='fulfilled'?a.value:[]),...(b.status==='fulfilled'?b.value:[])],seen=new Set();
+ return all.filter(x=>x.url&&/^https?:/i.test(x.url)&&!seen.has(x.url)&&(seen.add(x.url),true)).map(x=>({...x,score:gramScore(sentence,(x.title||'')+' '+(x.abstract||''))})).filter(x=>x.score>=12).sort((x,y)=>y.score-x.score).slice(0,4)
+}
+$('academicRun').onclick=async()=>{
+ const t=content.value.trim();if(t.length<30){alert('먼저 30자 이상의 문서를 입력하세요.');return}
+ const sentences=splitSentences(t).filter(s=>normCopy(s).length>=24).slice(0,5),box=$('academicResult'),out=$('academicSources'),note=$('academicNote'),b=$('academicRun');
+ box.classList.remove('hidden');out.innerHTML='';note.textContent='최대 5개 대표 문장을 공개 학술 자료에서 검색하고 있습니다.';b.disabled=true;b.textContent='검색 중…';
+ try{
+  const all=[];for(let i=0;i<sentences.length;i++){note.textContent=(i+1)+'/'+sentences.length+'개 문장 검색 중…';const found=await academicSearch(sentences[i]);found.forEach(x=>all.push({...x,query:sentences[i]}))}
+  const unique=[...new Map(all.map(x=>[x.url,x])).values()].sort((a,b)=>b.score-a.score);
+  note.textContent=unique.length+'개 자료에서 표현이 겹칠 가능성이 있는 결과를 찾았습니다. 점수는 제목·초록에 대한 문자 묶음 비교값이며 표절률이 아닙니다.';
+  out.innerHTML=unique.length?unique.map(x=>'<div class="issue"><div class="issue-top"><span class="pill mid">표현 겹침 '+x.score+'%</span><span class="pill low">'+esc(x.source)+'</span><span class="issue-title">'+esc(x.title)+'</span></div><p>'+esc(x.abstract?x.abstract.slice(0,500):'초록 정보 없음')+'</p><p>비교 문장: '+esc(x.query)+'</p><a target="_blank" rel="noopener" href="'+esc(x.url)+'" style="font-size:11px;color:var(--green);text-decoration:underline">원문 또는 자료 페이지 열기 ↗</a></div>').join(''):'<div class="empty">검색 결과에서 기준 이상의 표현 겹침을 찾지 못했습니다. 검색되지 않았다는 뜻이지 표절이 없다는 뜻은 아닙니다.</div>';
+ }catch(e){note.textContent='검색 실패: '+e.message+' · 네트워크나 검색 API 상태를 확인하세요.'}
+ finally{b.disabled=false;b.textContent='웹·학술 자료 검색하기 →'}
+};
+$('referenceRun').onclick=()=>{
+ const a=content.value.trim(),b=$('referenceText').value.trim();if(a.length<20||b.length<20){alert('검사할 문서와 참고 문서를 각각 20자 이상 입력하세요.');return}
+ const src=splitSentences(b),rows=splitSentences(a).map(s=>({s,best:src.map(r=>({r,score:gramScore(s,r)})).sort((x,y)=>y.score-x.score)[0]})).filter(x=>x.best&&x.best.score>=20).sort((x,y)=>y.best.score-x.best.score).slice(0,20);
+ $('referenceResult').classList.remove('hidden');$('referenceNote').textContent='두 문서의 문장 간 문자 묶음 유사도를 비교한 참고 결과입니다. 인용·공통 전문용어도 겹침으로 잡힐 수 있습니다.';
+ $('referenceItems').innerHTML=rows.length?rows.map(x=>'<div class="issue"><span class="pill mid">유사도 '+x.best.score+'%</span><p><b>검사 문장</b><br>'+esc(x.s)+'</p><p><b>참고 문서 문장</b><br>'+esc(x.best.r)+'</p></div>').join(''):'<div class="empty">기준 이상의 유사 문장을 찾지 못했습니다.</div>';
+};
+let localModelPromise=null;
+function setAIStatus(s,p){$('aiStatus').textContent=s;if(typeof p==='number')$('aiProgress').style.width=Math.round(p*100)+'%'}
+function parseAI(s){const a=String(s||'').indexOf('{'),b=String(s||'').lastIndexOf('}');if(a<0||b<=a)throw Error('모델 응답을 해석하지 못했습니다.');return JSON.parse(String(s).slice(a,b+1))}
+async function getLocalModel(){
+ if(!navigator.gpu)throw Error('현재 브라우저에서 WebGPU를 사용할 수 없습니다.');
+ if(!localModelPromise){localModelPromise=(async()=>{const m=await import('https://esm.run/@mlc-ai/web-llm');return m.CreateMLCEngine('Qwen2.5-0.5B-Instruct-q4f16_1-MLC',{initProgressCallback:p=>setAIStatus(p.text||'모델 준비 중…',p.progress||0)})})().catch(e=>{localModelPromise=null;throw e})}
+ return localModelPromise
+}
+$('aiAnalyze').onclick=async()=>{
+ const t=content.value.trim();if(t.length<120){alert('120자 이상의 문서를 입력하세요.');return}
+ const b=$('aiAnalyze'),o=$('aiOutput');b.disabled=true;o.classList.remove('hidden');o.textContent='기기 내 AI 모델을 준비하고 있습니다.';
+ try{
+  const e=await getLocalModel();setAIStatus('문체 특징 분석 중…',.8);
+  const prompt='한국어 문서의 관찰 가능한 문체 특징만 분석하라. 실제 작성자를 추측하거나 AI 작성 여부를 판정하지 말라. 근거는 반드시 원문에서 짧게 인용하라. AI 문체와 닮은 특징과 사람의 글에서 나타날 수 있는 반대 근거를 균형 있게 제시하라. JSON만 출력: {"signals":[{"name":"특징","evidence":"원문 근거","strength":"약함/보통/강함"}],"counter_signals":[{"name":"반대 근거","evidence":"원문 근거"}],"summary":"한 문장 요약","limits":"한계"} 문서: '+t.slice(0,4500);
+  const r=await e.chat.completions.create({messages:[{role:'user',content:prompt}],temperature:.15,max_tokens:500});const d=parseAI(r.choices[0].message.content);
+  const arr=v=>Array.isArray(v)?v.slice(0,5):[];
+  o.innerHTML='<h3>문체 관찰 결과</h3><p>'+esc(d.summary||'문체 특징을 참고용으로 정리했습니다.')+'</p><h4>관찰된 특징</h4>'+arr(d.signals).map(x=>'<div class="issue"><b>'+esc(x.name||'특징')+'</b> <span class="pill low">'+esc(x.strength||'참고')+'</span><p>'+esc(x.evidence||'')+'</p></div>').join('')+'<h4>반대 근거 및 유의점</h4>'+arr(d.counter_signals).map(x=>'<div class="issue"><b>'+esc(x.name||'반대 근거')+'</b><p>'+esc(x.evidence||'')+'</p></div>').join('')+'<p class="hint">'+esc(d.limits||'작은 모델의 결과는 불안정할 수 있습니다.')+' AI 작성 판정이나 징계 근거로 사용할 수 없습니다.</p>';
+  setAIStatus('분석 완료 · 입력 문서는 브라우저 안에서 처리했습니다.',1);
+ }catch(e){o.textContent='실행 실패: '+e.message;setAIStatus('분석을 완료하지 못했습니다.',0)}
+ finally{b.disabled=false}
+};
+
 updateCounts();
 </script>
 </body></html>
